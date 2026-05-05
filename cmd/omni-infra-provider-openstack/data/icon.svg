@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="64" height="64">
+  <!-- OpenStack logo - stylized "O" with stacked layers -->
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ED1944"/>
+      <stop offset="100%" stop-color="#DA1A32"/>
+    </linearGradient>
+  </defs>
+  <!-- Top layer -->
+  <path d="M48 68h160v40H48z" fill="url(#g)" rx="4"/>
+  <!-- Middle opening (the "O" gap) -->
+  <path d="M48 108h40v40H48z" fill="url(#g)"/>
+  <path d="M168 108h40v40h-40z" fill="url(#g)"/>
+  <!-- Bottom layer -->
+  <path d="M48 148h160v40H48z" fill="url(#g)" rx="4"/>
+</svg>

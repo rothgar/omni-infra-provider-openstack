@@ -1,0 +1,15 @@
+# Secrets
+.env
+*-openrc.sh
+
+# Binary
+/omni-infra-provider-openstack
+
+# Kubeconfig
+*.kubeconfig
+*-kubeconfig.yaml
+
+# IDE
+.idea/
+.vscode/
+*.swp

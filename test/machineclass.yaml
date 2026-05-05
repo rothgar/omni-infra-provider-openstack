@@ -1,0 +1,10 @@
+metadata:
+  namespace: default
+  type: MachineClasses.omni.sidero.dev
+  id: openstack
+spec:
+  autoprovision:
+    providerid: openstack
+    providerdata: |
+      flavor: gen2.medium
+      network: External

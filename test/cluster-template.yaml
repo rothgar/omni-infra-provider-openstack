@@ -1,0 +1,17 @@
+kind: Cluster
+name: openstack-test
+kubernetes:
+  version: v1.33.11
+talos:
+  version: v1.11.5
+---
+kind: ControlPlane
+machineClass:
+  name: openstack
+  size: 1
+---
+kind: Workers
+name: workers
+machineClass:
+  name: openstack
+  size: 2
