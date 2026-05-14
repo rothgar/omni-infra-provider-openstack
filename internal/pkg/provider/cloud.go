@@ -14,4 +14,6 @@ type Cloud interface {
 	GetServer(ctx context.Context, serverID string) (*servers.Server, error)
 	DeleteServer(ctx context.Context, serverID string) error
 	GetNetworkID(ctx context.Context, nameOrID string) (string, error)
+	ListFlavors(ctx context.Context) ([]string, error)
+	ListNetworks(ctx context.Context) ([]string, error)
 }

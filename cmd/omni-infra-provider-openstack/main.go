@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -18,7 +19,6 @@ import (
 
 	"github.com/siderolabs/omni-infra-provider-openstack/internal/pkg/openstack"
 	"github.com/siderolabs/omni-infra-provider-openstack/internal/pkg/provider"
-	"github.com/siderolabs/omni-infra-provider-openstack/internal/pkg/provider/data"
 	"github.com/siderolabs/omni-infra-provider-openstack/internal/pkg/provider/meta"
 )
 
@@ -137,13 +137,23 @@ func run(ctx context.Context, cfg config) error {
 		return fmt.Errorf("failed to create OpenStack client: %w", err)
 	}
 
+	flavorNames, err := osClient.ListFlavors(ctx)
+	if err != nil {
+		logger.Warn("failed to list flavors, falling back to free-form field", zap.Error(err))
+	}
+
+	networkNames, err := osClient.ListNetworks(ctx)
+	if err != nil {
+		logger.Warn("failed to list networks, falling back to free-form field", zap.Error(err))
+	}
+
 	provisioner := provider.NewProvisioner(osClient)
 
 	ip, err := infra.NewProvider(meta.ProviderID, provisioner, infra.ProviderConfig{
 		Name:        cfg.providerName,
 		Description: cfg.providerDesc,
 		Icon:        base64.RawStdEncoding.EncodeToString(icon),
-		Schema:      string(data.Schema),
+		Schema:      buildSchema(flavorNames, networkNames),
 	})
 	if err != nil {
 		return fmt.Errorf("failed to create infra provider: %w", err)
@@ -167,4 +177,46 @@ func run(ctx context.Context, cfg config) error {
 		infra.WithClientOptions(clientOptions...),
 		infra.WithEncodeRequestIDsIntoTokens(),
 	)
+}
+
+func buildSchema(flavorNames, networkNames []string) string {
+	type property struct {
+		Type        string   `json:"type"`
+		MinLength   int      `json:"minLength,omitempty"`
+		Description string   `json:"description"`
+		Enum        []string `json:"enum,omitempty"`
+	}
+
+	type schemaObj struct {
+		Type       string              `json:"type"`
+		Properties map[string]property `json:"properties"`
+		Required   []string            `json:"required"`
+	}
+
+	flavorProp := property{Type: "string", Description: "OpenStack flavor name"}
+	if len(flavorNames) > 0 {
+		flavorProp.Enum = flavorNames
+	} else {
+		flavorProp.MinLength = 1
+	}
+
+	networkProp := property{Type: "string", Description: "OpenStack network name or ID"}
+	if len(networkNames) > 0 {
+		networkProp.Enum = networkNames
+	} else {
+		networkProp.MinLength = 1
+	}
+
+	s := schemaObj{
+		Type: "object",
+		Properties: map[string]property{
+			"flavor":  flavorProp,
+			"network": networkProp,
+		},
+		Required: []string{"flavor", "network"},
+	}
+
+	b, _ := json.Marshal(s)
+
+	return string(b)
 }

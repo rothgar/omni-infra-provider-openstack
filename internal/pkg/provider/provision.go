@@ -103,7 +103,7 @@ func (p *Provisioner) ensureImage(ctx context.Context, logger *zap.Logger, pctx 
 	talosVersion := pctx.GetTalosVersion()
 
 	imageName := fmt.Sprintf("talos-openstack-%s-%s", schematic[:12], talosVersion)
-	imageURL := fmt.Sprintf("%s/image/%s/%s/openstack-amd64.raw.xz", constants.ImageFactoryBaseURL, schematic, talosVersion)
+	imageURL := fmt.Sprintf("%s/image/%s/%s/openstack-amd64.qcow2", constants.ImageFactoryBaseURL, schematic, talosVersion)
 
 	logger.Info("ensuring Glance image",
 		zap.String("name", imageName),

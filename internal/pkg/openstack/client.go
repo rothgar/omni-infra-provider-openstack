@@ -4,17 +4,16 @@ import (
 	"context"
 	"crypto/tls"
 	"fmt"
-	"io"
 	"net/http"
 	"strings"
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack"
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/flavors"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/imagedata"
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/images"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/networks"
-	"github.com/ulikunitz/xz"
 	"go.uber.org/zap"
 )
 
@@ -136,20 +135,8 @@ func (c *Client) EnsureImage(ctx context.Context, name, sourceURL string) (strin
 		return "", fmt.Errorf("failed to download image: HTTP %d", resp.StatusCode)
 	}
 
-	var uploadReader io.Reader = resp.Body
-
-	// Decompress xz if needed.
-	if strings.HasSuffix(sourceURL, ".xz") {
-		xzReader, err := xz.NewReader(resp.Body)
-		if err != nil {
-			return "", fmt.Errorf("failed to create xz reader: %w", err)
-		}
-
-		uploadReader = xzReader
-	}
-
 	// Upload to Glance.
-	err = imagedata.Upload(ctx, c.image, img.ID, uploadReader).ExtractErr()
+	err = imagedata.Upload(ctx, c.image, img.ID, resp.Body).ExtractErr()
 	if err != nil {
 		return "", fmt.Errorf("failed to upload image data: %w", err)
 	}
@@ -236,6 +223,46 @@ func (c *Client) GetNetworkID(ctx context.Context, nameOrID string) (string, err
 	}
 
 	return net.ID, nil
+}
+
+// ListFlavors returns all available flavor names.
+func (c *Client) ListFlavors(ctx context.Context) ([]string, error) {
+	allPages, err := flavors.ListDetail(c.compute, flavors.ListOpts{}).AllPages(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list flavors: %w", err)
+	}
+
+	allFlavors, err := flavors.ExtractFlavors(allPages)
+	if err != nil {
+		return nil, fmt.Errorf("failed to extract flavors: %w", err)
+	}
+
+	names := make([]string, 0, len(allFlavors))
+	for _, f := range allFlavors {
+		names = append(names, f.Name)
+	}
+
+	return names, nil
+}
+
+// ListNetworks returns all available network names.
+func (c *Client) ListNetworks(ctx context.Context) ([]string, error) {
+	allPages, err := networks.List(c.network, networks.ListOpts{}).AllPages(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list networks: %w", err)
+	}
+
+	allNetworks, err := networks.ExtractNetworks(allPages)
+	if err != nil {
+		return nil, fmt.Errorf("failed to extract networks: %w", err)
+	}
+
+	names := make([]string, 0, len(allNetworks))
+	for _, n := range allNetworks {
+		names = append(names, n.Name)
+	}
+
+	return names, nil
 }
 
 // GetImageStatus returns the status of the given image.

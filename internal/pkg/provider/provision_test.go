@@ -20,6 +20,8 @@ type mockCloud struct {
 	getServerFn      func(ctx context.Context, serverID string) (*servers.Server, error)
 	deleteServerFn   func(ctx context.Context, serverID string) error
 	getNetworkIDFn   func(ctx context.Context, nameOrID string) (string, error)
+	listFlavorsFn    func(ctx context.Context) ([]string, error)
+	listNetworksFn   func(ctx context.Context) ([]string, error)
 }
 
 func (m *mockCloud) EnsureImage(ctx context.Context, name, sourceURL string) (string, error) {
@@ -62,6 +64,20 @@ func (m *mockCloud) GetNetworkID(ctx context.Context, nameOrID string) (string, 
 		return m.getNetworkIDFn(ctx, nameOrID)
 	}
 	return "net-789", nil
+}
+
+func (m *mockCloud) ListFlavors(ctx context.Context) ([]string, error) {
+	if m.listFlavorsFn != nil {
+		return m.listFlavorsFn(ctx)
+	}
+	return []string{"m1.small", "m1.medium", "m1.large"}, nil
+}
+
+func (m *mockCloud) ListNetworks(ctx context.Context) ([]string, error) {
+	if m.listNetworksFn != nil {
+		return m.listNetworksFn(ctx)
+	}
+	return []string{"External", "internal"}, nil
 }
 
 func testLogger() *zap.Logger {
