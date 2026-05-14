@@ -20,8 +20,9 @@ type mockCloud struct {
 	getServerFn      func(ctx context.Context, serverID string) (*servers.Server, error)
 	deleteServerFn   func(ctx context.Context, serverID string) error
 	getNetworkIDFn   func(ctx context.Context, nameOrID string) (string, error)
-	listFlavorsFn    func(ctx context.Context) ([]string, error)
-	listNetworksFn   func(ctx context.Context) ([]string, error)
+	listFlavorsFn      func(ctx context.Context) ([]string, error)
+	listNetworksFn     func(ctx context.Context) ([]string, error)
+	getServerByNameFn  func(ctx context.Context, name string) (*servers.Server, error)
 }
 
 func (m *mockCloud) EnsureImage(ctx context.Context, name, sourceURL string) (string, error) {
@@ -78,6 +79,13 @@ func (m *mockCloud) ListNetworks(ctx context.Context) ([]string, error) {
 		return m.listNetworksFn(ctx)
 	}
 	return []string{"External", "internal"}, nil
+}
+
+func (m *mockCloud) GetServerByName(ctx context.Context, name string) (*servers.Server, error) {
+	if m.getServerByNameFn != nil {
+		return m.getServerByNameFn(ctx, name)
+	}
+	return nil, nil
 }
 
 func testLogger() *zap.Logger {
@@ -197,8 +205,7 @@ func TestDeprovision_DeleteFails(t *testing.T) {
 		t.Fatal("expected error")
 	}
 
-	expected := "failed to delete server srv-123: api error"
-	if err.Error() != expected {
-		t.Fatalf("expected %q, got %q", expected, err.Error())
+	if err.Error() != "api error" {
+		t.Fatalf("expected %q, got %q", "api error", err.Error())
 	}
 }

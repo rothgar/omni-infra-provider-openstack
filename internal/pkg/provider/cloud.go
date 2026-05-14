@@ -16,4 +16,5 @@ type Cloud interface {
 	GetNetworkID(ctx context.Context, nameOrID string) (string, error)
 	ListFlavors(ctx context.Context) ([]string, error)
 	ListNetworks(ctx context.Context) ([]string, error)
+	GetServerByName(ctx context.Context, name string) (*servers.Server, error)
 }

@@ -225,6 +225,27 @@ func (c *Client) GetNetworkID(ctx context.Context, nameOrID string) (string, err
 	return net.ID, nil
 }
 
+// GetServerByName returns the server with the given name, or nil if not found.
+func (c *Client) GetServerByName(ctx context.Context, name string) (*servers.Server, error) {
+	allPages, err := servers.List(c.compute, servers.ListOpts{Name: name}).AllPages(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list servers by name %q: %w", name, err)
+	}
+
+	allServers, err := servers.ExtractServers(allPages)
+	if err != nil {
+		return nil, fmt.Errorf("failed to extract servers: %w", err)
+	}
+
+	for _, s := range allServers {
+		if s.Name == name {
+			return &s, nil
+		}
+	}
+
+	return nil, nil
+}
+
 // ListFlavors returns all available flavor names.
 func (c *Client) ListFlavors(ctx context.Context) ([]string, error) {
 	allPages, err := flavors.ListDetail(c.compute, flavors.ListOpts{}).AllPages(ctx)

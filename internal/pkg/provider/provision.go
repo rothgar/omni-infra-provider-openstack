@@ -38,34 +38,64 @@ func (p *Provisioner) ProvisionSteps() []provision.Step[*resources.Machine] {
 }
 
 // Deprovision deletes the OpenStack server associated with the machine request.
-func (p *Provisioner) Deprovision(ctx context.Context, logger *zap.Logger, machine *resources.Machine, _ *infra.MachineRequest) error {
-	if machine == nil {
-		logger.Info("no machine state, nothing to deprovision")
+func (p *Provisioner) Deprovision(ctx context.Context, logger *zap.Logger, machine *resources.Machine, request *infra.MachineRequest) error {
+	serverID := ""
 
-		return nil
+	if machine != nil {
+		serverID = machine.TypedSpec().Value.ServerId
 	}
 
-	serverID := machine.TypedSpec().Value.ServerId
-	if serverID == "" {
-		logger.Info("no server ID set, nothing to deprovision")
+	// Fallback: look up server by name using the request ID.
+	// This handles the case where machine state was lost (e.g., deleted by Omni before Deprovision runs).
+	if serverID == "" && request != nil {
+		serverName := fmt.Sprintf("omni-%s", request.Metadata().ID())
 
-		return nil
-	}
+		logger.Info("deprovision: machine state unavailable, looking up server by name", zap.String("server_name", serverName))
 
-	err := p.osClient.DeleteServer(ctx, serverID)
-	if err != nil {
-		return fmt.Errorf("failed to delete server %s: %w", serverID, err)
-	}
+		server, err := p.osClient.GetServerByName(ctx, serverName)
+		if err != nil {
+			return fmt.Errorf("failed to look up server by name %q: %w", serverName, err)
+		}
 
-	// Verify the server is actually gone.
-	_, err = p.osClient.GetServer(ctx, serverID)
-	if err != nil {
-		if gophercloud.ResponseCodeIs(err, http.StatusNotFound) {
-			logger.Info("server deleted", zap.String("server_id", serverID))
+		if server == nil {
+			logger.Info("deprovision: no server found by name, nothing to deprovision", zap.String("server_name", serverName))
 
 			return nil
 		}
+
+		serverID = server.ID
+		logger.Info("deprovision: found server by name", zap.String("server_name", serverName), zap.String("server_id", serverID))
 	}
+
+	if serverID == "" {
+		logger.Info("deprovision: no server ID found, skipping")
+
+		return nil
+	}
+
+	logger.Info("deprovision: deleting server", zap.String("server_id", serverID))
+
+	if err := p.osClient.DeleteServer(ctx, serverID); err != nil {
+		logger.Error("deprovision: delete request failed", zap.String("server_id", serverID), zap.Error(err))
+
+		return err
+	}
+
+	// Verify the server is actually gone.
+	server, err := p.osClient.GetServer(ctx, serverID)
+	if err != nil {
+		if gophercloud.ResponseCodeIs(err, http.StatusNotFound) {
+			logger.Info("deprovision: server confirmed deleted", zap.String("server_id", serverID))
+
+			return nil
+		}
+
+		logger.Warn("deprovision: error checking server status, will retry", zap.String("server_id", serverID), zap.Error(err))
+
+		return provision.NewRetryInterval(5 * time.Second)
+	}
+
+	logger.Info("deprovision: server still exists, will retry", zap.String("server_id", serverID), zap.String("status", server.Status))
 
 	return provision.NewRetryInterval(5 * time.Second)
 }
