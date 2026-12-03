@@ -1,4 +1,4 @@
-# Omni Infrastructure Provider for OpenStack
+# [Use pjsinka/omni-infra-provider-openstack instead](https://github.com/pjsinka/omni-infra-provider-openstack)
 
 :warning: This is not an official Siderolabs provider. Only run this if you liking being woken up at 2:00 AM. :warning:
 
